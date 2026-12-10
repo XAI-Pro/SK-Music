@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies & build web app
+      - name: Install dependencies and build web app
         run: |
           npm install
           npm run build
