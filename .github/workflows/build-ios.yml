@@ -43,9 +43,9 @@ jobs:
       - name: Build Unsigned IPA
         run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath DerivedData CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
           mkdir -p Payload
-          cp -r build/Release-iphoneos/App.app Payload/
+          cp -r DerivedData/Build/Products/Release-iphoneos/App.app Payload/
           zip -r SK-Music.ipa Payload
 
       - name: Upload IPA Artifact
