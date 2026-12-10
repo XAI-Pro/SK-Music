@@ -13,17 +13,30 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Install dependencies and build web app
+      - name: Create web wrapper directory
         run: |
-          npm install
-          npm run build
+          mkdir -p www
+          echo '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=https://shalomkarr.com"></head><body></body></html>' > www/index.html
 
       - name: Wrap with Capacitor iOS
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap init "SK Music" "com.skmusic.app" --web-dir=dist || npx cap init "SK Music" "com.skmusic.app" --web-dir=build
+          npx cap init "SK Music" "com.skmusic.app" --web-dir=www
+          node -e '
+            const fs = require("fs");
+            const cfg = {
+              appId: "com.skmusic.app",
+              appName: "SK Music",
+              webDir: "www",
+              server: {
+                url: "https://shalomkarr.com",
+                cleartext: true
+              }
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
           npx cap add ios
           npx cap sync ios
 
