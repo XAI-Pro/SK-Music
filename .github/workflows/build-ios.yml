@@ -7,49 +7,94 @@ jobs:
   build:
     runs-on: macos-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Create web wrapper directory
+      - name: Generate Native Swift iOS App
         run: |
-          mkdir -p www
-          echo '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=https://shalomkarr.com"></head><body></body></html>' > www/index.html
+          mkdir -p SKMusicApp/SKMusic
+          
+          cat << 'EOF' > SKMusicApp/SKMusic/App.swift
+          import SwiftUI
+          import WebKit
+          import AVFoundation
 
-      - name: Wrap with Capacitor iOS
-        run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap init "SK Music" "com.skmusic.app" --web-dir=www
-          node -e '
-            const fs = require("fs");
-            const cfg = {
-              appId: "com.skmusic.app",
-              appName: "SK Music",
-              webDir: "www",
-              server: {
-                url: "https://shalomkarr.com",
-                cleartext: true
+          @main
+          struct SKMusicApp: App {
+              init() {
+                  try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+                  try? AVAudioSession.sharedInstance().setActive(true)
               }
-            };
-            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
-          '
-          npx cap add ios
-          npx cap sync ios
+              var body: some Scene {
+                  WindowGroup {
+                      WebView(url: URL(string: "https://shalomkarr.com")!)
+                          .ignoresSafeArea()
+                  }
+              }
+          }
 
-      - name: Build Unsigned IPA
-        run: |
-          cd ios/App
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath DerivedData CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+          struct WebView: UIViewRepresentable {
+              let url: URL
+              func makeUIView(context: Context) -> WKWebView {
+                  let config = WKWebViewConfiguration()
+                  config.allowsInlineMediaPlayback = true
+                  config.mediaTypesRequiringUserActionForPlayback = []
+                  let webView = WKWebView(frame: .zero, configuration: config)
+                  webView.load(URLRequest(url: url))
+                  return webView
+              }
+              func updateUIView(_ uiView: WKWebView, context: Context) {}
+          }
+          EOF
+
+          cat << 'EOF' > SKMusicApp/SKMusic/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>SKMusic</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.skmusic.app</string>
+              <key>CFBundleName</key>
+              <string>SK Music</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0</string>
+              <key>CFBundleVersion</key>
+              <string>1</string>
+              <key>UIBackgroundModes</key>
+              <array>
+                  <string>audio</string>
+              </array>
+              <key>UILaunchScreen</key>
+              <dict/>
+          </dict>
+          </plist>
+          EOF
+
+          cat << 'EOF' > SKMusicApp/project.yml
+          name: SKMusic
+          options:
+            bundleIdPrefix: com.skmusic
+          targets:
+            SKMusic:
+              type: application
+              platform: iOS
+              deploymentTarget: "16.0"
+              sources: [SKMusic]
+              info:
+                path: SKMusic/Info.plist
+          EOF
+
+          brew install xcodegen
+          cd SKMusicApp
+          xcodegen generate
+          xcodebuild -project SKMusic.xcodeproj -scheme SKMusic -configuration Release -sdk iphoneos -derivedDataPath DerivedData CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
           mkdir -p Payload
-          cp -r DerivedData/Build/Products/Release-iphoneos/App.app Payload/
+          cp -r DerivedData/Build/Products/Release-iphoneos/SKMusic.app Payload/
           zip -r SK-Music.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SK-Music-IPA
-          path: ios/App/SK-Music.ipa
+          path: SKMusicApp/SK-Music.ipa
